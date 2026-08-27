@@ -128,7 +128,8 @@ def topmenu():
             22.Boundaries
             23.Data-Explore
             24.Subscriber Intelligence (SUBI)
-            25.Exit""")
+            25.DMS
+            26.Exit""")
         print("\n")
         ch=int(input("Enter your choice: "))
         if(ch == 1):
@@ -184,6 +185,8 @@ def topmenu():
         elif ch == 24:
             submenu224() 
         elif ch == 25:
+            submenu225() 
+        elif ch == 26:
             print("Exiting application")
             exit()
         else:
@@ -955,7 +958,7 @@ def submenu219():
             4.Show the Defender Secure Genome version history 
             5.Lookup an ipv4 or ipv6 address in Secure Genome
             6.Read a list of ipv4 or ipv6 addresses and look up each in Secure Genome, output to a file 
-            7.Create a custom protection group with ipv4 subnets covering the internet.
+            7.using dimension api create a custom protection group with ipv4 subnets covering the internet.
             8.Dump the detection rules raw dfmatch in JSON
             9.Dump the mitigation rules raw dfmatch in JSON
             10.Dump the countermeasure dimension positions in JSON
@@ -963,7 +966,15 @@ def submenu219():
             12.Flip all policies to use spm rather than flow (config-sync use case)
             13.Dump all mitigation devices via the api
             14.Dump all mitigation device groups via the api
-            15.Return""")
+            15.Dump all policies via the api
+            16.PO API: Dump all PO's via the api
+            17.PO API: create [promps for value] test PO's and stored their id's in .test_po_ids.json
+            18.PO API: delete the test PO's you just created in 17, listed in file .test_po_ids.json
+            19.PO API: delete every single PO on the cluster (prompts for confirmation)
+            20.PO API: disable all the POs and store the before state in file .po_state.env
+            21.PO API: enable and disable the POs to the previous state uses file .po_state.env
+            22.PO API: enable all POs (prompts for confirmation)
+            23.Return""")
         print("\n")
         ch=int(input("Enter your choice: "))
         if(ch == 1):
@@ -1259,8 +1270,6 @@ def submenu219():
                              os.system(mycmd)
                 print("All Done")
                 print("Changes have been written to file policies-entities.json")
-
-#here
         elif(ch == 13):
             print ("Dumping all mitigation devices via the api")
             mycmd = ("curl --insecure -X GET https://" + cluster_fqdn + "/api/defender/mitigation/devices?api_key=" + API_Key + " | json_pp | tee mitigation-devices.json" )
@@ -1273,7 +1282,86 @@ def submenu219():
             print("\nCommand is:" + mycmd )
             os.system(mycmd)
             print ("The json has also been written to file ./mitigation-device-groups.json")
-        elif ch == 15:
+        elif(ch == 15):
+            print ("Dump all security policies via the api")
+            mycmd = ("curl --insecure -X GET https://" + cluster_fqdn + "/api/defender/policies?api_key=" + API_Key + " | json_pp | tee policies.json" )
+            print("\nCommand is:" + mycmd )
+            os.system(mycmd)
+            print ("The json has also been written to file ./policies.json")
+        elif(ch == 16):
+            print ("PO API: Dump all PO's via the api")
+            mycmd = ("curl --insecure -X GET https://" + cluster_fqdn + "/api/defender/protected-objects?api_key=" + API_Key + " | json_pp | tee po.json" )
+            print("\nCommand is:" + mycmd )
+            os.system(mycmd)
+            print ("The json has also been written to file ./po.json")
+        elif(ch == 17):
+            print("PO API: create [prompts for value] test PO's and add their IDs to file .test_po_ids.json")
+            user_input = input('How many POs do you want to create: ')
+            mycmd = ("python3 ./create_test_pos.py --create --count " + user_input +
+                     " --url " + cluster_fqdn +
+                     " --token " + API_Key)
+            print("\nCommand is: " + mycmd)
+            os.system(mycmd)
+        elif(ch == 18):
+            print("PO API: delete just the test PO's listed in file .test_po_ids.json")
+            mycmd = ("python3 ./create_test_pos.py --delete " + 
+                     " --url " + cluster_fqdn +
+                     " --token " + API_Key)
+            print("\nCommand is: " + mycmd)
+            os.system(mycmd)
+        elif(ch == 19):
+            print("PO API: delete every single PO on the cluster")
+            confirm1 = input(
+                "\nAre you sure you want to delete ALL POs on the cluster? [yes/NO]: "
+            ).strip().lower()
+            if confirm1 != "yes":
+                print("\nDelete cancelled.")
+                return
+            confirm2 = input(
+                "\nAre you REALLY sure? This will delete EVERY PO! [yes/NO]: "
+            ).strip().lower()
+            if confirm2 != "yes":
+                print("\nDelete cancelled.")
+                return
+            mycmd = ("python3 ./create_test_pos.py --delete-all " +
+                     "--url " + cluster_fqdn +
+                     " --token " + API_Key)
+            print("\nCommand is: " + mycmd)
+            os.system(mycmd)
+        elif(ch == 20):
+            print("PO API: disable all the POs and store the before state in file .po_state.env")
+            mycmd = ("python3 po_manager.py --disable  " 
+                     " --url " + cluster_fqdn +
+                     " --token " + API_Key)
+            print("\nCommand is: " + mycmd)
+            os.system(mycmd)
+        elif(ch == 21):
+            print("PO API: enable and disable the POs to there previous state uses file .po_state.env")
+            mycmd = ("python3 po_manager.py --enable  " + 
+                     " --url " + cluster_fqdn +
+                     " --token " + API_Key)
+            print("\nCommand is: " + mycmd)
+            os.system(mycmd)
+        elif(ch == 22):
+            print("PO API: enable all POs")
+            confirm1 = input(
+                "\nAre you sure this may enable PO's that were previously disabled for good reason? [yes/NO]: "
+            ).strip().lower()
+            if confirm1 != "yes":
+                print("\nDelete cancelled.")
+                return
+            confirm2 = input(
+                "\nAre you REALLY sure? this may enable PO's that were previously disabled for good reason! [yes/NO]: "
+            ).strip().lower()
+            if confirm2 != "yes":
+                print("\nDelete cancelled.")
+                return
+            mycmd = ("python3 po_manager.py --enable-all " +
+                     "--url " + cluster_fqdn +
+                     " --token " + API_Key)
+            print("\nCommand is: " + mycmd)
+            os.system(mycmd)
+        elif ch == 23:
             topmenu()
         else:
             print("Invalid entry")
@@ -2253,6 +2341,66 @@ def submenu224():
         input("\nPress enter to continue")
         os.system("clear")
         submenu224()
+
+def submenu225():
+    os.system("clear")
+    # sets the text color to magenta
+    os.system("tput setaf 6")
+    print("\n\t-------------------------------------------------")
+    # sets the text colour to green
+    os.system("tput setaf 2")
+    print("\tSUBI")
+    # sets the text color to magenta
+    os.system("tput setaf 6")
+    print("\t-------------------------------------------------")
+    while True:
+        print("""
+            1.Build me an initial config for my DMS, bare minimum (prompts for values)
+            2.Build me a full config for my DMS (prompts for values)
+            3.Build me a full config for my DMS, with inband management enabled (prompts for values)
+            4.Patch a managed DMS to enable inband management (26.4)
+            5.Un-Patch a managed DMS to enable inband management (26.4)
+            6.Patch  a managed DMS to use inband management using the API (26.7+)
+            7.Return""")
+        print("\n")
+        ch=int(input("Enter your choice: "))
+        if(ch == 1):
+            print("Building an initial config for a DMS, bare minimum")
+            mycmd = ("")
+            print("Command is:" + mycmd )
+            os.system(mycmd)
+        elif(ch == 2):
+            print("Building a full config for a DMS")
+            mycmd = ("")
+            print("Command is:" + mycmd )
+            os.system(mycmd)
+        elif(ch == 3):
+            print("Building a full config for a DMS, with inband management enabled")
+            mycmd = ("")
+            print("Command is:" + mycmd )
+            os.system(mycmd)
+        elif(ch == 4):
+            print("How to Patch a Managed DMS to enable inband management (26.4)")
+            mycmd = ("")
+            print("Command is:" + mycmd )
+            os.system(mycmd)
+        elif(ch == 5):
+            print("How to Un-Patch a managed DMS to enable inband management (26.4)")
+            mycmd = ("")
+            print("Command is:" + mycmd )
+            os.system(mycmd)
+        elif(ch == 6):
+            print("How to patch a managed DMS inband management using the API (26.7+)")
+            mycmd = ("")
+            print("Command is:" + mycmd )
+            os.system(mycmd)
+        elif ch == 7:
+            topmenu()
+        else:
+            print("Invalid entry")
+        input("\nPress enter to continue")
+        os.system("clear")
+        submenu225()
 
 
 def submenu212():
