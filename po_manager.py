@@ -21,6 +21,7 @@ import json
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Optional
 
@@ -38,7 +39,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 SCRIPT_DIR = Path(__file__).parent
 DEFAULT_STATE_FILE = SCRIPT_DIR / ".po_state.env"
 PAGE_SIZE = 100          # items per GET request
-PATCH_DELAY = 0.05       # seconds between PATCH calls to avoid overwhelming the API
+DEFAULT_CONCURRENCY = 10 # concurrent PATCH workers
 
 # ---------------------------------------------------------------------------
 # .env loader (minimal, no third-party dotenv required)
@@ -131,12 +132,81 @@ def patch_po_enabled(
     token: str,
     po_id: int,
     enabled: bool,
-) -> None:
-    """PATCH a single PO's enabled flag."""
+) -> tuple[int, bool]:
+    """PATCH a single PO's enabled flag. Returns (po_id, success)."""
     url = _url(base_url, f"/api/defender/protected-objects/{po_id}", token)
     resp = session.patch(url, json={"enabled": enabled}, timeout=15)
     if resp.status_code not in (200, 204):
         print(f"  WARNING: PATCH PO {po_id} returned {resp.status_code}: {resp.text[:120]}")
+        return (po_id, False)
+    return (po_id, True)
+
+
+def bulk_patch_po(
+    base_url: str,
+    session: requests.Session,
+    token: str,
+    po_ids: list[int],
+    enabled: bool,
+    chunk_size: int = 1000,
+) -> None:
+    """Use the bulk update API to set enabled state in large chunks."""
+    total = len(po_ids)
+    if total == 0:
+        return
+    url = _url(base_url, "/api/defender/protected-objects/bulk/update", token)
+    # Deduplicate while preserving order
+    po_ids = list(dict.fromkeys(po_ids))
+    total = len(po_ids)
+    done = 0
+    for i in range(0, total, chunk_size):
+        chunk = po_ids[i:i + chunk_size]
+        payload = {
+            "ids": chunk,
+            "data": {"enabled": enabled},
+            "dry_run": False,
+            "strict": False,
+        }
+        resp = session.patch(url, json=payload, timeout=120)
+        if resp.status_code not in (200, 204):
+            print(f"  WARNING: bulk PATCH returned {resp.status_code}: {resp.text[:200]}")
+        done += len(chunk)
+        result = resp.json() if resp.ok else {}
+        updated = result.get("summary", {}).get("updated", 0 if not resp.ok else len(chunk))
+        errors = result.get("summary", {}).get("errors", 0)
+        label = "enabled" if enabled else "disabled"
+        print(f"  {done}/{total} {label} (chunk updated={updated}, errors={errors})", flush=True)
+
+
+def patch_po_bulk(
+    base_url: str,
+    session: requests.Session,
+    token: str,
+    po_ids: list[int],
+    enabled: bool,
+    concurrency: int,
+    label: str,
+) -> None:
+    """PATCH a list of PO IDs concurrently, printing progress."""
+    total = len(po_ids)
+    if total == 0:
+        return
+    done = 0
+    failed = 0
+    with ThreadPoolExecutor(max_workers=concurrency) as executor:
+        futures = {
+            executor.submit(patch_po_enabled, base_url, session, token, po_id, enabled): po_id
+            for po_id in po_ids
+        }
+        for future in as_completed(futures):
+            _, success = future.result()
+            done += 1
+            if not success:
+                failed += 1
+            if done % 100 == 0 or done == total:
+                print(f"  {done}/{total} {label} ...", flush=True)
+    if failed:
+        print(f"  WARNING: {failed} PATCH requests failed.")
 
 
 # ---------------------------------------------------------------------------
@@ -190,7 +260,7 @@ def load_state(state_file: Path) -> dict[int, bool]:
 # Operations
 # ---------------------------------------------------------------------------
 
-def do_disable(base_url: str, session: requests.Session, token: str, state_file: Path) -> None:
+def do_disable(base_url: str, session: requests.Session, token: str, state_file: Path, concurrency: int) -> None:
     print("Fetching all Protected Objects ...")
     pos = fetch_all_pos(base_url, session, token)
     print(f"Total POs fetched: {len(pos)}")
@@ -201,18 +271,12 @@ def do_disable(base_url: str, session: requests.Session, token: str, state_file:
     to_disable = [p for p in pos if p.get("enabled", False)]
 
     print(f"Already disabled: {len(already_disabled)}")
-    print(f"Disabling {len(to_disable)} POs ...")
-
-    for i, po in enumerate(to_disable, 1):
-        patch_po_enabled(base_url, session, token, po["id"], enabled=False)
-        if i % 50 == 0:
-            print(f"  {i}/{len(to_disable)} disabled ...")
-        time.sleep(PATCH_DELAY)
-
+    print(f"Disabling {len(to_disable)} POs via bulk API ...")
+    bulk_patch_po(base_url, session, token, [p["id"] for p in to_disable], False)
     print(f"Done. {len(to_disable)} POs disabled.")
 
 
-def do_enable_previous(base_url: str, session: requests.Session, token: str, state_file: Path) -> None:
+def do_enable_previous(base_url: str, session: requests.Session, token: str, state_file: Path, concurrency: int) -> None:
     state = load_state(state_file)
     previously_enabled = {po_id for po_id, was_on in state.items() if was_on}
     previously_disabled = {po_id for po_id, was_on in state.items() if not was_on}
@@ -231,25 +295,16 @@ def do_enable_previous(base_url: str, session: requests.Session, token: str, sta
     if missing:
         print(f"WARNING: {len(missing)} POs from snapshot no longer exist: {missing[:10]}{'...' if len(missing) > 10 else ''}")
 
-    print(f"Enabling {len(to_enable)} POs ...")
-    print(f"Enabling {len(to_enable)} POs ...")
-    for i, po_id in enumerate(to_enable, 1):
-        patch_po_enabled(base_url, session, token, po_id, enabled=True)
-        if i % 50 == 0:
-            print(f"  {i}/{len(to_enable)} enabled ...")
-        time.sleep(PATCH_DELAY)
+    print(f"Enabling {len(to_enable)} POs via bulk API ...")
+    bulk_patch_po(base_url, session, token, to_enable, True)
 
-    print(f"Disabling {len(to_disable)} POs that were off at snapshot time ...")
-    for i, po_id in enumerate(to_disable, 1):
-        patch_po_enabled(base_url, session, token, po_id, enabled=False)
-        if i % 50 == 0:
-            print(f"  {i}/{len(to_disable)} disabled ...")
-        time.sleep(PATCH_DELAY)
+    print(f"Disabling {len(to_disable)} POs that were off at snapshot time via bulk API ...")
+    bulk_patch_po(base_url, session, token, to_disable, False)
 
     print(f"Done. Restored: {len(to_enable)} enabled, {len(to_disable)} disabled, {len(missing)} missing from snapshot.")
 
 
-def do_enable_all(base_url: str, session: requests.Session, token: str) -> None:
+def do_enable_all(base_url: str, session: requests.Session, token: str, concurrency: int) -> None:
     print("Fetching all Protected Objects ...")
     pos = fetch_all_pos(base_url, session, token)
     print(f"Total POs fetched: {len(pos)}")
@@ -258,14 +313,8 @@ def do_enable_all(base_url: str, session: requests.Session, token: str) -> None:
     to_enable = [p for p in pos if not p.get("enabled", True)]
 
     print(f"Already enabled: {len(already_enabled)}")
-    print(f"Enabling {len(to_enable)} POs ...")
-
-    for i, po in enumerate(to_enable, 1):
-        patch_po_enabled(base_url, session, token, po["id"], enabled=True)
-        if i % 50 == 0:
-            print(f"  {i}/{len(to_enable)} enabled ...")
-        time.sleep(PATCH_DELAY)
-
+    print(f"Enabling {len(to_enable)} POs via bulk API ...")
+    bulk_patch_po(base_url, session, token, [p["id"] for p in to_enable], True)
     print(f"Done. {len(to_enable)} POs enabled.")
 
 
@@ -319,6 +368,12 @@ def parse_args() -> argparse.Namespace:
         default=PAGE_SIZE,
         help=f"Number of POs to fetch per request (default: {PAGE_SIZE})",
     )
+    p.add_argument(
+        "--concurrency",
+        type=int,
+        default=DEFAULT_CONCURRENCY,
+        help=f"Number of concurrent PATCH workers (default: {DEFAULT_CONCURRENCY})",
+    )
 
     return p.parse_args()
 
@@ -342,11 +397,11 @@ def main() -> None:
     session = _make_session()
 
     if args.disable:
-        do_disable(base_url, session, args.token, args.state_file)
+        do_disable(base_url, session, args.token, args.state_file, args.concurrency)
     elif args.enable:
-        do_enable_previous(base_url, session, args.token, args.state_file)
+        do_enable_previous(base_url, session, args.token, args.state_file, args.concurrency)
     elif args.enable_all:
-        do_enable_all(base_url, session, args.token)
+        do_enable_all(base_url, session, args.token, args.concurrency)
 
 
 if __name__ == "__main__":

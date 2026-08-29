@@ -1335,6 +1335,7 @@ def submenu219():
                      " --token " + API_Key)
             print("\nCommand is: " + mycmd)
             os.system(mycmd)
+            input("Press enter to continue")
         elif(ch == 21):
             print("PO API: enable and disable the POs to there previous state uses file .po_state.env")
             mycmd = ("python3 po_manager.py --enable  " + 
@@ -1342,6 +1343,7 @@ def submenu219():
                      " --token " + API_Key)
             print("\nCommand is: " + mycmd)
             os.system(mycmd)
+            input("Press enter to continue")
         elif(ch == 22):
             print("PO API: enable all POs")
             confirm1 = input(
@@ -1361,6 +1363,7 @@ def submenu219():
                      " --token " + API_Key)
             print("\nCommand is: " + mycmd)
             os.system(mycmd)
+            input("Press enter to continue")
         elif ch == 23:
             topmenu()
         else:
