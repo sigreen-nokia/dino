@@ -58,7 +58,7 @@ Run it and you will see a menu like this one..
     	Dino - Deepfield customer engineer trainer
     	-------------------------------------------------
     
-           1.Whats a trainer ? 
+            1.Whats a trainer ? 
             2.Deepfield Example Queries (empty) 
             3.Deepfield Cluster Health
             4.Deepfield Cluster Configuration 
@@ -80,8 +80,10 @@ Run it and you will see a menu like this one..
             20.Dimensions
             21.Organizations and Users
             22.Boundaries
-            23.Exit
-   
+            23.Data-Explore
+            24.Subscriber Intelligence (SUBI)
+            25.DMS
+            26.Exit
 
  
     Enter your choice: 
@@ -311,8 +313,35 @@ Run it and you will see a menu like this one..
             2.Return
 
 
+	-------------------------------------------------
+	Data-Explore
+	-------------------------------------------------
+
+            1.Data Explore Dump Defaults
+            2.Data Explore Change Defaults
+            3.Return
 
 
+	-------------------------------------------------
+	SUBI
+	-------------------------------------------------
+
+            1.Run a SUBI API query to dump the endpoint schema subscribers/{endpoint}
+            2.Run a SUBI API query to dump the connector info subscribers/connectors
+            3.Run a SUBI API query to dump one connectors details subscribers/connectors/{connector name}
+            4.Run a SUBI API query to dump one connectors dimensions subscribers/dimensions/{dimension name}
+            5.Run a SUBI API query to dump the ingest info subscribers/ingest/info  
+            6.Run a SUBI API query to dump the ingest match subscribers/ingest/match
+            7.Return
+
+	-------------------------------------------------
+	DMS
+	-------------------------------------------------
+
+            1.Build me a full config for my DMS (prompts for values)
+            2.Change the admin user password for a managed DMS, both on sros cli and locally 
+            3.Change the support user password for a managed DMS, both on sros cli and locally 
+            4.Return
  
 
 ....and can click through the menu's in order to execute tasks, and see how to do it yourself

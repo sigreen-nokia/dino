@@ -2355,7 +2355,7 @@ def submenu225():
     print("\n\t-------------------------------------------------")
     # sets the text colour to green
     os.system("tput setaf 2")
-    print("\tSUBI")
+    print("\tDMS")
     # sets the text color to magenta
     os.system("tput setaf 6")
     print("\t-------------------------------------------------")
