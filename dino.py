@@ -2361,46 +2361,25 @@ def submenu225():
     print("\t-------------------------------------------------")
     while True:
         print("""
-            1.Build me an initial config for my DMS, bare minimum (prompts for values)
-            2.Build me a full config for my DMS (prompts for values)
-            3.Build me a full config for my DMS, with inband management enabled (prompts for values)
-            4.Patch a managed DMS to enable inband management (26.4)
-            5.Un-Patch a managed DMS to enable inband management (26.4)
-            6.Patch  a managed DMS to use inband management using the API (26.7+)
-            7.Return""")
+            1.Build me a full config for my DMS (prompts for values)
+            2.Change the admin user password for a managed DMS, both on sros cli and locally 
+            3.Change the support user password for a managed DMS, both on sros cli and locally 
+            4.Return""")
         print("\n")
         ch=int(input("Enter your choice: "))
         if(ch == 1):
-            print("Building an initial config for a DMS, bare minimum")
-            mycmd = ("")
-            print("Command is:" + mycmd )
-            os.system(mycmd)
+            print("Please see this git https://github.com/sigreen-nokia/dooly ")
         elif(ch == 2):
-            print("Building a full config for a DMS")
-            mycmd = ("")
+            print("Change the admin user password for a mamaged DMS, both on sros cli and locally")
+            mycmd = ("python3 rotate_dms_password.py --user admin")
             print("Command is:" + mycmd )
             os.system(mycmd)
         elif(ch == 3):
-            print("Building a full config for a DMS, with inband management enabled")
-            mycmd = ("")
+            print("Change the support user password for a mamaged DMS, both on sros cli and locally")
+            mycmd = ("python3 rotate_dms_password.py --user support")
             print("Command is:" + mycmd )
             os.system(mycmd)
-        elif(ch == 4):
-            print("How to Patch a Managed DMS to enable inband management (26.4)")
-            mycmd = ("")
-            print("Command is:" + mycmd )
-            os.system(mycmd)
-        elif(ch == 5):
-            print("How to Un-Patch a managed DMS to enable inband management (26.4)")
-            mycmd = ("")
-            print("Command is:" + mycmd )
-            os.system(mycmd)
-        elif(ch == 6):
-            print("How to patch a managed DMS inband management using the API (26.7+)")
-            mycmd = ("")
-            print("Command is:" + mycmd )
-            os.system(mycmd)
-        elif ch == 7:
+        elif ch == 4:
             topmenu()
         else:
             print("Invalid entry")
